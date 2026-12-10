@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.18
+Date: 2026-12-09
+  Changes:
+    - mts-v1: create_team_surface takes a display name for the surface (localised_name). The
+      Teams list, the label over a team's base and /mts-players show that name from the moment
+      the surface exists. Before, a surface made by a companion mod showed its internal name,
+      such as mdw-team-1-dock-w3.
+    - Dimension Warp: every team's first world reads "Neo Nauvis". Before, only the first
+      team's did and the others read "Nauvis".
+  Bugfixes:
+    - The welcome window shows the Team Awards icon without Space Age. Before, the line began
+      with the text [img=quality/legendary].
+---------------------------------------------------------------------------------------------------
 Version: 0.7.17
 Date: 2026-11-20
   Changes:
