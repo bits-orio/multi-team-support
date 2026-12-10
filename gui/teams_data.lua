@@ -77,11 +77,12 @@ function M.collect_team_surfaces(force)
         if owner == force.name then
             local surface = game.surfaces[sname]
             if surface and surface.valid then
+                -- No ls_location: the consumer's display name is all there is
+                -- to say, and the internal surface name is not for players.
                 list[#list + 1] = {
                     name         = sname,
                     location     = sname,
-                    ls_name      = sname,
-                    ls_location  = sname,
+                    ls_name      = helpers.ls_display_surface_name(sname),
                     gps          = string.format("[gps=0,0,%s]", sname),
                     surface_name = sname,
                     position     = helpers.ORIGIN,

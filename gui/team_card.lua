@@ -231,9 +231,11 @@ local function add_surfaces_section(card, force, surfaces, is_own_team, is_curre
         local name_lbl = row.add{type = "label", caption = {"", "  ", info.ls_name}}
         name_lbl.style.font = "default-small"
 
-        local loc_lbl = row.add{type = "label", caption = {"", "  (", info.ls_location, ")"}}
-        loc_lbl.style.font       = "default-small"
-        loc_lbl.style.font_color = {0.6, 0.6, 0.6}
+        if info.ls_location then
+            local loc_lbl = row.add{type = "label", caption = {"", "  (", info.ls_location, ")"}}
+            loc_lbl.style.font       = "default-small"
+            loc_lbl.style.font_color = {0.6, 0.6, 0.6}
+        end
 
         -- Spectate button: shown for any surface the viewer isn't currently on.
         -- Own-team views use friend-view (no force change); foreign teams use

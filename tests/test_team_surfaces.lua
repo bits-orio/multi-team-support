@@ -23,6 +23,7 @@ local FULGORA = { surface_properties = { pressure = 800, ["magnetic-field"] = 99
 local AQUILO  = { surface_properties = { pressure = 300 }, entities_require_heating = true }
 
 local lines
+local relabelled   -- forces whose spawn labels were rewritten
 
 --- A planet that holds at most one surface, as the engine does: a second
 --- associate_surface throws.
@@ -70,6 +71,8 @@ local function load(planets, pollutant_override)
     package.loaded["scripts.chunk_trim"] = { set_exempt = function() end, forget = function() end }
     package.loaded["scripts.pause.control"] = { cover_surface = function() end }
     package.loaded["scripts.engine_features"] = { POLLUTANT_OVERRIDE = pollutant_override ~= false }
+    relabelled = {}
+    package.loaded["scripts.spawn_labels"] = { refresh_for_force = function(force) relabelled[#relabelled + 1] = force end }
     package.loaded["scripts.team_surfaces"] = nil
     return require("scripts.team_surfaces")
 end
@@ -314,6 +317,28 @@ do
     m.tie_waiting_surfaces()
     check("old save: tied once the holder is deleted", gleba.surface == s)
     eq("old save: the entry of a surface that is gone is dropped", storage.surfaces_waiting_for_planet[99], nil)
+end
+
+-- A consumer names its surface for players: MTS sets the name and rewrites the
+-- team's labels at once, for a new surface and for one registered later. No
+-- name, or one of the wrong type, changes nothing.
+do
+    local m = load({})
+    local name = m.create_team_surface("team-1", { name = "dock-1", localised_name = {"dw-gui.dock-surface-name"} })
+    eq("display name: surface created", name, "dock-1")
+    eq("display name: set on the new surface", game.surfaces["dock-1"].localised_name[1], "dw-gui.dock-surface-name")
+    eq("display name: labels rewritten once", #relabelled, 1)
+    eq("display name: for the owning team", relabelled[1], "team-1")
+
+    m.create_team_surface("team-1", { name = "dock-1", localised_name = "Bay" })
+    eq("display name: set again on a surface that exists", game.surfaces["dock-1"].localised_name, "Bay")
+    eq("display name: labels rewritten again", #relabelled, 2)
+
+    m.create_team_surface("team-1", { name = "plain-1" })
+    eq("no display name: left unset", game.surfaces["plain-1"].localised_name, nil)
+    m.create_team_surface("team-1", { name = "plain-1", localised_name = 42 })
+    eq("display name of the wrong type: ignored", game.surfaces["plain-1"].localised_name, nil)
+    eq("no display name: labels untouched", #relabelled, 2)
 end
 
 return report

@@ -28,6 +28,7 @@ local helpers       = require("scripts.helpers")
 local chunk_trim    = require("scripts.chunk_trim")
 local pause_control = require("scripts.pause.control")
 local engine_features = require("scripts.engine_features")
+local spawn_labels  = require("scripts.spawn_labels")
 
 local team_surfaces = {}
 
@@ -60,6 +61,18 @@ local is_team_force = helpers.is_team_force
 local function apply_trim_policy(name, spec)
     if type(spec.allow_chunk_trim) == "boolean" then
         chunk_trim.set_exempt(name, not spec.allow_chunk_trim)
+    end
+end
+
+-- The display name a consumer gives its surface. The spawn label was drawn the
+-- moment the surface was created, under its internal name, so the team's labels
+-- are rewritten here instead of ten seconds later by the periodic refresh. A
+-- name the engine refuses is the caller's mistake and is left out, not thrown.
+local function apply_display_name(force_name, surface, spec)
+    local name = spec.localised_name
+    if type(name) ~= "string" and type(name) ~= "table" then return end
+    if pcall(function() surface.localised_name = name end) then
+        spawn_labels.refresh_for_force(force_name)
     end
 end
 
@@ -247,6 +260,7 @@ function team_surfaces.create_team_surface(force_name, spec)
         if cur ~= nil and cur ~= force_name then return nil end
         storage.surface_owner_overrides[name] = force_name
         apply_trim_policy(name, spec)
+        apply_display_name(force_name, game.surfaces[name], spec)
         pause_control.cover_surface(force_name, game.surfaces[name])
         return name
     end
@@ -282,6 +296,7 @@ function team_surfaces.create_team_surface(force_name, spec)
     end
 
     apply_trim_policy(name, spec)
+    apply_display_name(force_name, surface, spec)
 
     -- Pre-generate the spawn area so a later clone/teleport lands on real terrain.
     surface.request_to_generate_chunks({0, 0}, 3)

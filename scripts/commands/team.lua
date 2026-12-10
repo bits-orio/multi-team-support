@@ -97,7 +97,7 @@ function M.register()
                 for _, surface_info in ipairs(owners[owner]) do
                     lines[#lines + 1] = {"mts-cmd.players-surface-line",
                         surface_info.ls_name, surface_info.gps,
-                        surface_info.ls_location}
+                        surface_info.ls_location or surface_info.ls_name}
                 end
             end
             if #order == 0 then lines[#lines + 1] = {"mts-cmd.players-none"} end

@@ -227,7 +227,10 @@ function helpers.ls_display_surface_name(surface_name)
     if base then
         return {"?", {"space-location-name." .. base}, plain}
     end
-    return plain
+    -- A surface a consumer mod registered (create_team_surface) has no planet
+    -- in its name; it shows under the display name that mod gave it, if any.
+    local surface = game.surfaces[surface_name]
+    return surface and surface.valid and surface.localised_name or plain
 end
 
 --- Get the team name for use in chat announcements. Always prefixed with

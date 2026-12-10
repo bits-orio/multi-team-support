@@ -77,6 +77,9 @@ function mts_dimension_warp.setup_player_surface(player)
         planet           = NEO_NAUVIS,
         name             = "mdw-" .. player.force.name .. "-w0",
         map_gen_settings = mgs,
+        -- Shown as "Neo Nauvis" for every team: only the first team's home is
+        -- tied to the planet itself, so the name cannot be read off the surface.
+        localised_name   = planet.prototype.localised_name,
     })
 
     local surface = surf_name and game.surfaces[surf_name]
