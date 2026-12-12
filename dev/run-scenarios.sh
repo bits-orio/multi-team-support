@@ -93,6 +93,20 @@ hand_build() { # left-click four tiles right of the player (zoom 1: 32 px a tile
   return 1
 }
 
+# Lua on the server console, waited for: the server can take a console command
+# a tick after the next one sent, so a step that depends on it must not be sent
+# before the test mod has echoed it. The first Lua command of a save only asks
+# to be repeated (it disables achievements), so lua_confirm goes ahead of the
+# one that matters. mts_lua runs in MTS's own context.
+lua_confirm() {
+  scen_mark; scen_cmd '/sc local confirmed = true'
+  scen_wait "${ABBR}_TEST CMD sc: local confirmed" 10
+}
+mts_lua() { # <lua>
+  scen_mark; scen_cmd "/sc __multi-team-support__ $1"
+  scen_wait "${ABBR}_TEST CMD sc: __multi-team-support__ " 10
+}
+
 run_calibrate() {
   session calibrate base
   stage_and_create || return 1
@@ -234,10 +248,8 @@ run_respawn() {
   claim_team || return 1
   scen_step "/mtst respawn-die default" respawn-check 30 || return 1
   scen_step "/mtst respawn-die default" respawn-check 30 || return 1
-  # The first Lua command of a save only asks to be repeated (it disables
-  # achievements), so one goes ahead of the one that matters.
-  scen_cmd '/sc local confirmed = true'
-  scen_cmd '/sc __multi-team-support__ for _, p in pairs(game.connected_players) do settings.get_player_settings(p)["mts_no_respawn_pistol"] = {value = true} end'
+  lua_confirm || return 1
+  mts_lua 'for _, p in pairs(game.connected_players) do settings.get_player_settings(p)["mts_no_respawn_pistol"] = {value = true} end' || return 1
   scen_step "/mtst respawn-die opted-out" respawn-check 30 || return 1
   scen_step "/mtst respawn-die opted-out" respawn-check 30 || return 1
   scen_shot respawn-opted-out
@@ -254,8 +266,8 @@ run_kit() {
   session kit base
   stage_and_create || return 1
   scen_server_start "$RUN/world.zip" || return 1
-  scen_cmd '/sc local confirmed = true'
-  scen_cmd "/sc __multi-team-support__ storage.starter_items = $KIT_LIST"
+  lua_confirm || return 1
+  mts_lua "storage.starter_items = $KIT_LIST" || return 1
   scen_client_setup; scen_client_start || return 1
   "$DEV/gui-drive.sh" click "${WELCOME_CLOSE[@]}"; sleep 0.5
   "$DEV/gui-drive.sh" key m; sleep 1.5              # the map: the player's view is the remote one from here on
