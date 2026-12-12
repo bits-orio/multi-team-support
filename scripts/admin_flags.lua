@@ -232,16 +232,25 @@ end
 --- The armor slot is tried first so the kit arrives worn; anything that will
 --- not go there (already occupied, or a grid item that is not armor) falls back
 --- to the first free main-inventory slot. Returns nil when there is no room.
+---
+--- The inventories are read off the character, not the player. A player's
+--- character_* inventories follow its controller: in remote view (the map, or
+--- watching a team from the pen) LuaPlayer.get_inventory returns nil for both,
+--- while LuaPlayer.insert still reaches the character. A player in the map when
+--- they spawned or a member accepted their request then got the plain-insert
+--- fallback below -- the armor worn, its grid empty. An offline player has no
+--- character entity but does keep its inventories, so it reads them as before.
 local function place_grid_item(player, name, quality)
     local spec = {name = name, count = 1, quality = quality}
-    local armor_inv = player.get_inventory(defines.inventory.character_armor)
+    local body = player.character or player
+    local armor_inv = body.get_inventory(defines.inventory.character_armor)
     -- can_insert respects the slot filter, so a grid item that is not armor
     -- (a spidertron, say) is rejected here rather than by set_stack.
     if armor_inv and armor_inv.is_empty() and armor_inv.can_insert(spec)
        and armor_inv[1].set_stack(spec) then
         return armor_inv[1]
     end
-    local main = player.get_inventory(defines.inventory.character_main)
+    local main = body.get_inventory(defines.inventory.character_main)
     local slot = main and main.find_empty_stack()
     if slot and slot.set_stack(spec) then return slot end
     return nil
@@ -365,16 +374,20 @@ end
 --- Collect all items from a player's character inventories. Entries are
 --- {name, count} plus an optional `grid` (equipment layout) and the `quality`
 --- it was captured at, taken from the first stack of that name that carries one.
+---
+--- Read off the character, as place_grid_item does: with the map open
+--- LuaPlayer.get_inventory returns nil, and the list would come out empty.
 function M.collect_character_items(player)
     local items, seen = {}, {}
-    if not player.character then return items end
+    local body = player.character
+    if not body then return items end
     for _, inv_type in pairs({
         defines.inventory.character_main,
         defines.inventory.character_guns,
         defines.inventory.character_ammo,
         defines.inventory.character_armor,
     }) do
-        local inv = player.get_inventory(inv_type)
+        local inv = body.get_inventory(inv_type)
         if inv then
             for i = 1, #inv do
                 local stack = inv[i]

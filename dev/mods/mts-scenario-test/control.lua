@@ -674,6 +674,45 @@ STEPS["respawn-check"] = function(args)
     step("respawn-check", pistols .. " pistols, " .. magazines .. " magazines")
 end
 
+-- ─── Starter kit armor (scripts/admin_flags.lua) ────────────────────────
+
+--- The view the joined player is in, and what the engine hands a script for
+--- them in it: the kit's armor depends on these.
+STEPS["kit-view"] = function(args)
+    local player = game.connected_players[1]
+    local body = player.character
+    local in_map = player.controller_type == defines.controllers.remote
+    check("kit-" .. args.arg .. "-view", in_map == (args.arg == "map"), "controller_type " .. player.controller_type
+        .. ", the remote view is " .. defines.controllers.remote)
+    say("OBS", "kit-" .. args.arg .. "-inventories", string.format(
+        "player.get_inventory(armor) %s, player.character %s, character.get_inventory(armor) %s",
+        player.get_inventory(defines.inventory.character_armor) and "there" or "nil", body and "there" or "nil",
+        body and body.get_inventory(defines.inventory.character_armor) and "there" or "nil"))
+    step("kit-view")
+end
+
+--- The armor of the kit is worn, the only one, and carries the list's equipment.
+STEPS["kit-check"] = function(args)
+    local player = game.connected_players[1]
+    local body = player.character
+    local worn = body and body.get_inventory(defines.inventory.character_armor)[1]
+    local names = {}
+    if worn and worn.valid_for_read and worn.grid then
+        for _, eq in pairs(worn.grid.equipment) do names[#names + 1] = eq.name end
+    end
+    table.sort(names)
+    local loaded = table.concat(names, ",")
+    check("kit-" .. args.arg .. "-armor-is-worn", worn ~= nil and worn.valid_for_read and worn.name == "power-armor",
+        (worn and worn.valid_for_read) and worn.name or "nothing worn")
+    check("kit-" .. args.arg .. "-armor-is-loaded", loaded == "battery-equipment,fission-reactor-equipment,personal-roboport-equipment",
+        "equipment in the worn armor: " .. (loaded ~= "" and loaded or "none"))
+    check("kit-" .. args.arg .. "-one-armor", body ~= nil and body.get_item_count("power-armor") == 1,
+        "power armors held: " .. (body and body.get_item_count("power-armor") or -1))
+    check("kit-" .. args.arg .. "-rest-of-the-kit", body ~= nil and body.get_item_count("iron-plate") == 8,
+        "iron plates held: " .. (body and body.get_item_count("iron-plate") or -1))
+    step("kit-check", loaded)
+end
+
 script.on_event(defines.events.on_tick, function(e)
     local q = storage.queue
     if #q == 0 then return end

@@ -13,9 +13,11 @@
 #   dangoreus  scenario 6, with the dangOreus zip copied from ~/.factorio/mods [base]
 #   platform   scenario 3 on a space platform the team owns              [space-age]
 #   respawn    scenario 7: the pistol on respawn, and a player who opted out [base]
+#   kit        scenario 8: the starter kit's armor arrives loaded for a player
+#              who has the map open                                       [base]
 #   calibrate  join, screenshot, quit (to find the pen button)
 #
-#   usage: dev/run-scenarios.sh [main update dangoreus platform respawn]   (default: all five)
+#   usage: dev/run-scenarios.sh [main update dangoreus platform respawn kit]   (default: all six)
 #   HARNESS_PORT=<port>   server port (default: a free port the game picks)
 #
 # Exit status is non-zero on any MTS_TEST FAIL, a missing MTS_TEST DONE, a Lua
@@ -243,14 +245,37 @@ run_respawn() {
   scen_client_stop; scen_server_stop
 }
 
-WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform respawn)
+# 8: the starter kit's armor arrives with its equipment for a player who has
+# the map open when the kit is handed over. The kit list is the host's and
+# lives in MTS's storage, so it is set from MTS's context, in the shape "Copy
+# from my inventory" stores it.
+KIT_LIST='{{name = "power-armor", count = 1, grid = {{name = "fission-reactor-equipment", position = {x = 0, y = 0}}, {name = "personal-roboport-equipment", position = {x = 4, y = 0}}, {name = "battery-equipment", position = {x = 4, y = 2}}}}, {name = "iron-plate", count = 8}}'
+run_kit() {
+  session kit base
+  stage_and_create || return 1
+  scen_server_start "$RUN/world.zip" || return 1
+  scen_cmd '/sc local confirmed = true'
+  scen_cmd "/sc __multi-team-support__ storage.starter_items = $KIT_LIST"
+  scen_client_setup; scen_client_start || return 1
+  "$DEV/gui-drive.sh" click "${WELCOME_CLOSE[@]}"; sleep 0.5
+  "$DEV/gui-drive.sh" key m; sleep 1.5              # the map: the player's view is the remote one from here on
+  scen_step "/mtst kit-view map" kit-view || return 1
+  scen_shot kit-map
+  claim_team || return 1                            # "Start a new team", clicked with the map open
+  scen_step "/mtst kit-check map" kit-check || return 1
+  scen_shot kit-claimed
+  scen_mark; scen_cmd "/mtst done"; scen_wait "MTS_TEST DONE" 10
+  scen_client_stop; scen_server_stop
+}
+
+WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform respawn kit)
 SKIPPED=()
 scen_preflight || exit 1
 echo "Factorio $ENGINE_VERSION: $FACTORIO"
 overall=0
 for s in "${WANT[@]}"; do
   case "$s" in
-    calibrate|main|update|dangoreus|platform|respawn) ;;
+    calibrate|main|update|dangoreus|platform|respawn|kit) ;;
     *) echo "unknown session: $s"; overall=1; continue ;;
   esac
   "run_$s" || { echo "  [$s] a step failed"; overall=1; }
