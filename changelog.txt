@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.19
+Date: 2026-12-11
+  Features:
+    - A per-player setting, "Disable pistol on respawn" (Settings, Mod settings, Per player).
+      A player who ticks it respawns without the pistol and its 10 magazines. Everyone else
+      gets them on every respawn, as before.
+  Changes:
+    - MTS hands out the respawn items in the freeplay scenario's place, so that one player can
+      be left out of the pistol. Items another mod adds to the scenario's respawn list still
+      reach every player.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.18
 Date: 2026-12-09
   Changes:
