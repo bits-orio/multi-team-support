@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.20
+Date: 2026-12-12
+  Bugfixes:
+    - The starter kit's armor arrives with its equipment for a player who has the map open, or
+      is watching a team from the pen, when the kit is handed over: on Start a new team, on
+      Start Playing, and when a member accepts their request to join. Before, such a player
+      got the armor worn and empty.
+    - "Copy from my inventory" in the admin panel reads the admin's inventory with the map
+      open too. Before, it came out empty then.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.19
 Date: 2026-12-11
   Features:
