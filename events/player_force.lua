@@ -9,6 +9,7 @@ local admin_gui     = require("gui.admin")
 local pop_text      = require("scripts.pop_text")
 local hud_clock     = require("gui.hud_clock")
 local respawn_home  = require("scripts.respawn_home")
+local respawn_items = require("scripts.respawn_items")
 
 local M = {}
 
@@ -60,7 +61,11 @@ function M.register()
     end)
 
     -- A rider of a destroyed space platform respawns on the shared Nauvis.
-    script.on_event(defines.events.on_player_respawned, respawn_home.on_player_respawned)
+    -- Then the respawn items, which MTS hands out in the scenario's place.
+    script.on_event(defines.events.on_player_respawned, function(event)
+        respawn_home.on_player_respawned(event)
+        respawn_items.on_player_respawned(event)
+    end)
 end
 
 return M

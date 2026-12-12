@@ -643,6 +643,37 @@ script.on_event(defines.events.on_space_platform_built_entity, function(e)
     record_build("platform", e.entity)
 end)
 
+-- ─── Respawn items (scripts/respawn_items.lua) ──────────────────────────
+
+--- The joined player dies and is due back in half a second; the check runs
+--- two seconds later, well after every script has had the respawn.
+STEPS["respawn-die"] = function(args)
+    local player = game.connected_players[1]
+    if not (player and player.character) then
+        check("respawn-" .. args.arg .. "-has-a-body", false, "the joined player has no character to kill")
+        return step("respawn-check")
+    end
+    local opted_out = settings.get_player_settings(player)["mts_no_respawn_pistol"].value
+    check("respawn-" .. args.arg .. "-setting", opted_out == (args.arg == "opted-out"),
+        "\"Disable pistol on respawn\" is " .. tostring(opted_out) .. " for this player")
+    player.character.die()
+    player.ticks_to_respawn = 30
+    later(150, "respawn-check", args)
+end
+
+--- arg: "default" (a pistol and ten magazines) or "opted-out" (neither).
+STEPS["respawn-check"] = function(args)
+    local player = game.connected_players[1]
+    local want = args.arg == "opted-out" and 0 or 1
+    local pistols, magazines = player.get_item_count("pistol"), player.get_item_count("firearm-magazine")
+    check("respawn-" .. args.arg .. "-is-back", player.character ~= nil, "the player has no character yet")
+    check("respawn-" .. args.arg .. "-pistol", pistols == want, "pistols held " .. pistols .. ", expected " .. want)
+    check("respawn-" .. args.arg .. "-magazines", magazines == want * 10, "magazines held " .. magazines .. ", expected " .. want * 10)
+    check("respawn-" .. args.arg .. "-scenario-list-is-empty", next(remote.call("freeplay", "get_respawn_items")) == nil,
+        "freeplay still holds a respawn list of its own")
+    step("respawn-check", pistols .. " pistols, " .. magazines .. " magazines")
+end
+
 script.on_event(defines.events.on_tick, function(e)
     local q = storage.queue
     if #q == 0 then return end

@@ -2,8 +2,9 @@
 -- Author: bits-orio
 -- License: MIT
 --
--- Startup settings for the mod. These are configured before the game starts
--- and cannot be changed during gameplay.
+-- The mod's settings: startup ones, set before the game starts and fixed
+-- during play, map ones an admin changes at any time, and per-player ones
+-- that are each player's own choice.
 
 data:extend({
     {
@@ -55,5 +56,15 @@ data:extend({
         minimum_value = 0,
         maximum_value = 1024,
         order = "b-b",
+    },
+    {
+        -- A player's own choice: respawn without the pistol and magazines the
+        -- game hands out (scripts/respawn_items.lua). Off by default, so
+        -- everyone gets them unless they opt out.
+        type = "bool-setting",
+        name = "mts_no_respawn_pistol",
+        setting_type = "runtime-per-user",
+        default_value = false,
+        order = "c-a",
     },
 })

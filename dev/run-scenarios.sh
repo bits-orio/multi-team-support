@@ -12,9 +12,10 @@
 #              committed master as a mod update (staged copy, version bumped) [base]
 #   dangoreus  scenario 6, with the dangOreus zip copied from ~/.factorio/mods [base]
 #   platform   scenario 3 on a space platform the team owns              [space-age]
+#   respawn    scenario 7: the pistol on respawn, and a player who opted out [base]
 #   calibrate  join, screenshot, quit (to find the pen button)
 #
-#   usage: dev/run-scenarios.sh [main update dangoreus platform]   (default: all four)
+#   usage: dev/run-scenarios.sh [main update dangoreus platform respawn]   (default: all five)
 #   HARNESS_PORT=<port>   server port (default: a free port the game picks)
 #
 # Exit status is non-zero on any MTS_TEST FAIL, a missing MTS_TEST DONE, a Lua
@@ -219,14 +220,37 @@ run_platform() {
   scen_client_stop; scen_server_stop
 }
 
-WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform)
+# 7: a respawn hands out the scenario's pistol and ten magazines once; a player
+# who turned on "Disable pistol on respawn" gets neither. The setting is the
+# player's own and only MTS may write it, so it is set from MTS's context, as
+# the settings window does.
+run_respawn() {
+  session respawn base
+  stage_and_create || return 1
+  scen_server_start "$RUN/world.zip" || return 1
+  scen_client_setup; scen_client_start || return 1
+  claim_team || return 1
+  scen_step "/mtst respawn-die default" respawn-check 30 || return 1
+  scen_step "/mtst respawn-die default" respawn-check 30 || return 1
+  # The first Lua command of a save only asks to be repeated (it disables
+  # achievements), so one goes ahead of the one that matters.
+  scen_cmd '/sc local confirmed = true'
+  scen_cmd '/sc __multi-team-support__ for _, p in pairs(game.connected_players) do settings.get_player_settings(p)["mts_no_respawn_pistol"] = {value = true} end'
+  scen_step "/mtst respawn-die opted-out" respawn-check 30 || return 1
+  scen_step "/mtst respawn-die opted-out" respawn-check 30 || return 1
+  scen_shot respawn-opted-out
+  scen_mark; scen_cmd "/mtst done"; scen_wait "MTS_TEST DONE" 10
+  scen_client_stop; scen_server_stop
+}
+
+WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform respawn)
 SKIPPED=()
 scen_preflight || exit 1
 echo "Factorio $ENGINE_VERSION: $FACTORIO"
 overall=0
 for s in "${WANT[@]}"; do
   case "$s" in
-    calibrate|main|update|dangoreus|platform) ;;
+    calibrate|main|update|dangoreus|platform|respawn) ;;
     *) echo "unknown session: $s"; overall=1; continue ;;
   esac
   "run_$s" || { echo "  [$s] a step failed"; overall=1; }
