@@ -1,4 +1,18 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.21
+Date: 2026-12-13
+  Optimizations:
+    - The milestone check no longer makes one long tick every 5 seconds on a server with many
+      teams. Each team is checked on its own turn, from one read of its production. On a save
+      with 17 teams the check took 20 ms in one tick, for every player; a turn takes 0.2 ms.
+  Changes:
+    - For mods that build on MTS: create_team_surface takes spawn_chunk_radius, the number of
+      chunks around the origin that are generated before the call returns (0 to 8, default 3
+      as before). ensure_passive_radar takes {gradual = true} for a radar that shows 3 chunks
+      at once and charts the rest of its 8 chunk ring over about a minute. MTS Dimension Warp
+      uses both from 0.9.5, so that a warp no longer makes every player's game stop for a
+      moment.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.20
 Date: 2026-12-12
   Bugfixes:
