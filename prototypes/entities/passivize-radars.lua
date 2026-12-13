@@ -23,7 +23,9 @@
 --     charts exactly the local bubble and never crawls outward.
 --   * Clamping to each radar's OWN nearby radius makes the rule self-preserving:
 --     our hidden mts-passive-radar (nearby 8 / sector 8) is left untouched, and
---     any modded radar keeps its intended local footprint.
+--     any modded radar keeps its intended local footprint. Its gradual twin
+--     (nearby 3 / sector 8, see passive-radar.lua) is bounded the same way and
+--     is skipped by name.
 --   * Radars with no nearby reveal (nearby == 0) are purpose-built scanners
 --     whose entire job is charting; clamping them to 0 would make them useless
 --     rather than passive, so we leave them alone.
@@ -35,13 +37,14 @@
 -- which is this feature's goal -- rebalancing other mods' power economy is not.
 
 local PASSIVE_ENERGY_USAGE = "50kW"
+local BOUNDED_ALREADY = {["mts-passive-radar-gradual"] = true}
 
 if not settings.startup["mts_passive_radars"].value then return end
 
 for _, radar in pairs(data.raw["radar"] or {}) do
     local nearby = radar.max_distance_of_nearby_sector_revealed or 0
     local sector = radar.max_distance_of_sector_revealed or 0
-    if nearby > 0 and sector > nearby then
+    if nearby > 0 and sector > nearby and not BOUNDED_ALREADY[radar.name] then
         radar.max_distance_of_sector_revealed = nearby
         if radar.name == "radar" then
             radar.energy_usage = PASSIVE_ENERGY_USAGE

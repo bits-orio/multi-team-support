@@ -43,8 +43,8 @@ end
 local function surface(name, index)
     local s = { name = name, index = index, valid = true, ticks_per_day = 25200,
         properties = { pressure = 1000, gravity = 10 },
-        request_to_generate_chunks = function() end,
         force_generate_chunk_requests = function() end }
+    function s.request_to_generate_chunks(_, radius) s.requested_radius = radius end
     function s.set_property(property, value)
         s.properties[property] = value
         if property == "day-night-cycle" then s.ticks_per_day = value end
@@ -98,6 +98,26 @@ local function logged(...)
         if not line:find(part, 1, true) then return false end
     end
     return true
+end
+
+-- ─── how much of a new surface is generated at once ───────────────────
+-- The chunks are generated inside the call, in one tick, on the server and on
+-- every player's machine: a caller that creates surfaces during play asks for
+-- no more than it stands on.
+
+do
+    local m = load({})
+    local function radius(name, asked)
+        m.create_team_surface("team-1", { name = name, spawn_chunk_radius = asked })
+        return game.surfaces[name].requested_radius
+    end
+    eq("spawn radius: 3 chunks when the caller does not say", radius("r-default", nil), 3)
+    eq("spawn radius: the caller's 1", radius("r-one", 1), 1)
+    eq("spawn radius: 0 is the origin chunk alone", radius("r-zero", 0), 0)
+    eq("spawn radius: a fraction is cut down", radius("r-fraction", 2.7), 2)
+    eq("spawn radius: no more than 8", radius("r-huge", 99), 8)
+    eq("spawn radius: a negative one is 0", radius("r-negative", -2), 0)
+    eq("spawn radius: anything but a number is the default", radius("r-text", "wide"), 3)
 end
 
 -- ─── a free planet ────────────────────────────────────────────────────

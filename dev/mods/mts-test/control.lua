@@ -102,6 +102,56 @@ local function check_tied(surface, planet, want)
     check_values(surface, want)
 end
 
+--- How many chunks of a surface are generated.
+local function generated_chunks(surface)
+    local n = 0
+    for chunk in surface.get_chunks() do
+        if surface.is_chunk_generated(chunk) then n = n + 1 end
+    end
+    return n
+end
+
+local function radars_at_origin(surface)
+    local names = {}
+    for _, radar in pairs(surface.find_entities_filtered{type = "radar", position = {0, 0}, radius = 1}) do
+        names[#names + 1] = radar.name
+    end
+    table.sort(names)
+    return table.concat(names, ",")
+end
+
+--- A caller says how much of a new surface it needs at once, and which of the
+--- two hidden radars a surface gets: the plain one asks for its whole ring of
+--- chunks at once, the gradual one for a small ring and charts the rest.
+local function check_spawn_area_and_radars()
+    local wide = create("mts-test-wide")
+    eq("mts-test-wide: 7 x 7 chunks generated when the caller does not say", generated_chunks(wide), 49)
+    local made = remote.call("mts-v1", "create_team_surface", TEAM, {
+        name = "mts-test-narrow", map_gen_settings = game.surfaces.nauvis.map_gen_settings, spawn_chunk_radius = 1,
+    })
+    eq("mts-test-narrow: created", made, "mts-test-narrow")
+    local narrow = game.surfaces["mts-test-narrow"]
+    eq("mts-test-narrow: 3 x 3 chunks generated for spawn_chunk_radius = 1", generated_chunks(narrow), 9)
+
+    local plain, gradual = prototypes.entity["mts-passive-radar"], prototypes.entity["mts-passive-radar-gradual"]
+    eq("plain radar: 8 chunks revealed at once", plain.get_max_distance_of_nearby_sector_revealed(), 8)
+    eq("gradual radar: 3 chunks revealed at once", gradual.get_max_distance_of_nearby_sector_revealed(), 3)
+    eq("gradual radar: scans out to the same 8 chunks", gradual.get_max_distance_of_sector_revealed(), 8)
+
+    local radar = remote.call("mts-v1", "ensure_passive_radar", TEAM, narrow, {0, 0}, {gradual = true})
+    eq("gradual radar placed", radar and radar.name, "mts-passive-radar-gradual")
+    eq("gradual radar is the team's", radar.force.name, TEAM)
+    eq("gradual radar cannot be destroyed", radar.destructible, false)
+    remote.call("mts-v1", "ensure_passive_radar", TEAM, narrow, {0, 0}, {gradual = true})
+    eq("asked for again, it is still one radar", radars_at_origin(narrow), "mts-passive-radar-gradual")
+    remote.call("mts-v1", "ensure_passive_radar", TEAM, narrow, {0, 0})
+    eq("the plain kind replaces it", radars_at_origin(narrow), "mts-passive-radar")
+    remote.call("mts-v1", "ensure_passive_radar", TEAM, narrow, {0, 0}, {gradual = true})
+    eq("and the gradual kind replaces that", radars_at_origin(narrow), "mts-passive-radar-gradual")
+    game.delete_surface(wide)
+    game.delete_surface(narrow)
+end
+
 local waiting_machine
 
 local SPACE_AGE_STEPS = {
@@ -133,6 +183,7 @@ local SPACE_AGE_STEPS = {
         eq("Gleba's own surface is gone", game.surfaces["gleba"], nil)
         check_tied(game.surfaces["mts-test-gleba"], "gleba", GLEBA)
     end,
+    [17] = check_spawn_area_and_radars,
 }
 
 local BASE_STEPS = {
@@ -142,6 +193,7 @@ local BASE_STEPS = {
         eq("mts-test-aquilo: owned by the team",
             remote.call("mts-v1", "get_surface_owner", surface.name), TEAM)
     end,
+    [17] = check_spawn_area_and_radars,
 }
 
 local STEPS = SPACE_AGE and SPACE_AGE_STEPS or BASE_STEPS

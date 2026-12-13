@@ -797,7 +797,15 @@ end
 -- different coordinates to cover a base larger than one ring. Returns the
 -- LuaEntity (all mods share one Lua state, so the reference is valid for the
 -- caller) or nil if the surface/force is invalid.
+--
+-- opts.gradual = true places the gradual kind: 3 chunks revealed at once, the
+-- rest of the same 8 charted by a scan over about a minute. For a surface whose
+-- chunks are costly to generate (a planet), where asking for the whole ring at
+-- once stops the game for a moment for everyone on the server. A radar of the
+-- other kind already at the spot is replaced.
 local PASSIVE_RADAR_NAME = "mts-passive-radar"
+local GRADUAL_RADAR_NAME = "mts-passive-radar-gradual"
+local PASSIVE_RADAR_NAMES = {PASSIVE_RADAR_NAME, GRADUAL_RADAR_NAME}
 local function resolve_surface(surface_ref)
     local t = type(surface_ref)
     if t == "string" or t == "number" then
@@ -812,7 +820,7 @@ local function resolve_surface(surface_ref)
     end
     return nil
 end
-local function ensure_passive_radar_impl(force_name, surface_ref, position)
+local function ensure_passive_radar_impl(force_name, surface_ref, position, opts)
     local force = type(force_name) == "string" and game.forces[force_name]
     if not (force and force.valid) then return nil end
     local surface = resolve_surface(surface_ref)
@@ -820,6 +828,7 @@ local function ensure_passive_radar_impl(force_name, surface_ref, position)
     -- Shape-guard position: a non-table (number/string) would error in the engine
     -- find_entities_filtered / create_entity calls below (AT-5).
     if type(position) ~= "table" then position = {x = 0, y = 0} end
+    local wanted = type(opts) == "table" and opts.gradual and GRADUAL_RADAR_NAME or PASSIVE_RADAR_NAME
 
     -- Re-assert ownership + the inert flags on every call. A radar carried across
     -- a surface clone can come back with default flags (destructible true), so we
@@ -839,10 +848,17 @@ local function ensure_passive_radar_impl(force_name, surface_ref, position)
 
     -- Idempotent: reuse a passive radar already at this spot. find_entity is
     -- unreliable here (the radar has a zero collision box), so match by position.
-    local found = surface.find_entities_filtered{name = PASSIVE_RADAR_NAME, position = position, radius = 1}
-    if found[1] and found[1].valid then return harden(found[1]) end
+    local kept
+    for _, radar in pairs(surface.find_entities_filtered{name = PASSIVE_RADAR_NAMES, position = position, radius = 1}) do
+        if radar.name ~= wanted then
+            radar.destroy()   -- the other kind: replaced
+        elseif not kept then
+            kept = radar
+        end
+    end
+    if kept then return harden(kept) end
 
-    return harden(surface.create_entity{name = PASSIVE_RADAR_NAME, position = position, force = force})
+    return harden(surface.create_entity{name = wanted, position = position, force = force})
 end
 
 -- ── v2 candidates (uncomment to enable) ──────────────────────────────
@@ -1279,8 +1295,8 @@ function remote_api.register()
         -- (surface, position); returns the LuaEntity or nil. Consumers (MDW
         -- dimension floors + docks, BNM team bases) call this from surface
         -- creation and re-call after every clone. See ensure_passive_radar_impl.
-        ensure_passive_radar = function(force_name, surface_ref, position)
-            return ensure_passive_radar_impl(force_name, surface_ref, position)
+        ensure_passive_radar = function(force_name, surface_ref, position, opts)
+            return ensure_passive_radar_impl(force_name, surface_ref, position, opts)
         end,
 
         -- ── v2 candidates (uncomment alongside the matching impl) ────

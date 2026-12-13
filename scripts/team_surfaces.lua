@@ -217,6 +217,17 @@ end
 
 -- ─── Create ───────────────────────────────────────────────────────────
 
+local DEFAULT_SPAWN_CHUNK_RADIUS = 3
+local MAX_SPAWN_CHUNK_RADIUS = 8
+
+--- How many chunks around the origin a new surface gets before the caller
+--- sees it: the caller's spawn_chunk_radius, else the default.
+local function spawn_chunk_radius(spec)
+    local radius = spec.spawn_chunk_radius
+    if type(radius) ~= "number" or radius ~= radius then return DEFAULT_SPAWN_CHUNK_RADIUS end
+    return math.max(0, math.min(MAX_SPAWN_CHUNK_RADIUS, math.floor(radius)))
+end
+
 --- Create an ephemeral, caller-seeded surface for a team.
 --- @param force_name string
 --- @param spec table  { name = "mdw-vulcanus-w5", planet = "vulcanus", map_gen_settings = {...} }
@@ -224,6 +235,8 @@ end
 ---   planet            base planet name; used only for Space Age association
 ---   map_gen_settings  the surface's settings, including the caller's seed
 ---   allow_chunk_trim  optional; false exempts the surface from /mts-trim
+---   spawn_chunk_radius  optional; how many chunks around the origin to
+---                     generate before returning (default 3, from 0 to 8)
 ---
 --- Registering a surface that already exists (the caller made it) to a team
 --- that is paused freezes it with the rest of the team. A surface created here
@@ -299,7 +312,9 @@ function team_surfaces.create_team_surface(force_name, spec)
     apply_display_name(force_name, surface, spec)
 
     -- Pre-generate the spawn area so a later clone/teleport lands on real terrain.
-    surface.request_to_generate_chunks({0, 0}, 3)
+    -- These chunks are generated inside this call, in one tick, on the server
+    -- and on every player's machine: a caller that needs fewer says so.
+    surface.request_to_generate_chunks({0, 0}, spawn_chunk_radius(spec))
     surface.force_generate_chunk_requests()
 
     -- Surface now has its planet + spawn chunks: raise the deferred event so

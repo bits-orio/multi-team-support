@@ -95,4 +95,18 @@ radar.pictures = {
     },
 }
 
-data:extend{radar}
+-- The same radar for a surface whose chunks are costly to generate (a planet,
+-- under a terrain mod above all). A chunk the radar reveals is generated first,
+-- on the server and on every player's machine, and the ring above asks for all
+-- 289 of its chunks at once. This one keeps a small ring revealed at once (3
+-- chunks, which covers a base of 200 tiles across) and lets the rotating scan
+-- chart the rest of the same 8 chunks, a few chunks a second: the team sees the
+-- same area, about a minute later, and nobody's game stops for it.
+-- passivize-radars.lua leaves it alone by name.
+local gradual = table.deepcopy(radar)
+gradual.name = "mts-passive-radar-gradual"
+gradual.max_distance_of_nearby_sector_revealed = 3
+gradual.max_distance_of_sector_revealed = 8
+gradual.energy_per_sector = "12.5kJ"   -- at 50 kW: four chunks a second
+
+data:extend{radar, gradual}
