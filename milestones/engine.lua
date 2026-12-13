@@ -5,12 +5,14 @@
 -- Generic milestone tracking engine. Polls production counters and
 -- announces first/fastest records when teams cross configured thresholds.
 --
--- Polled every 300 ticks (5 seconds) via on_nth_tick in control.lua.
--- Uses the shared records module for first/fastest logic.
+-- Production has no event, so the counters are polled: each team once in 300
+-- ticks (5 seconds), on its own turn (see "Tick Handler"), from the on_nth_tick
+-- in events/ticks.lua. Uses the shared records module for first/fastest logic.
 
 local records     = require("scripts.records")
 local helpers     = require("scripts.helpers")
 local force_utils = require("scripts.force_utils")
+local surface_utils = require("scripts.surface_utils")
 local config      = require("milestones.config")
 local pop_text    = require("scripts.pop_text")
 local team_modifiers = require("scripts.team_modifiers")
@@ -30,11 +32,14 @@ local engine = {}
 -- Stored under this key in milestone_records and milestone_reached.
 local FIRST_THRESHOLD = 0
 
--- Reset on every load (module-local). engine.tick re-discovers once per session if this is
--- still false, so trackers added to config since the save's last on_init / on_configuration_-
--- changed are picked up on a plain reload (storage.milestone_items persists, so a new tracker
--- would otherwise stay invisible until a config change).
-local discovered_this_session = false
+-- A team's turn comes once in a round. Checking every team in one tick made
+-- that tick several times as long as the others on a server with many teams,
+-- for every player at once.
+local POLL_TICKS  = 25                         -- between turns; a period of its own in events/ticks.lua
+local ROUND_TICKS = 300                        -- every team is checked once in this many ticks
+local TURNS       = ROUND_TICKS / POLL_TICKS
+
+engine.POLL_TICKS = POLL_TICKS
 
 -- ─── Storage Initialization ───────────────────────────────────────────
 
@@ -60,7 +65,9 @@ local function build_popup(is_first, item_name, threshold)
 end
 
 --- Run each tracker's discover_items function to build the item set.
---- Called on_init and on_configuration_changed to handle mod changes.
+--- Called on_init and on_configuration_changed, which covers every way the
+--- trackers or the prototypes can change: a new version of this mod, another
+--- mod added, removed or updated.
 function engine.discover_items()
     engine.init_storage()
     storage.milestone_items = {}
@@ -68,7 +75,6 @@ function engine.discover_items()
         local items = tracker.discover_items() or {}
         storage.milestone_items[tracker.category] = items
     end
-    discovered_this_session = true
 end
 
 -- ─── Announcement Helpers ─────────────────────────────────────────────
@@ -170,10 +176,9 @@ local function check_milestone(tracker, item_name, force, threshold)
     return true
 end
 
---- Check all thresholds for a single (tracker, item, force).
---- Returns true if any milestone was newly recorded.
-local function check_all_thresholds(tracker, item_name, force)
-    local count = tracker.get_count(force, item_name)
+--- Check all thresholds for a single (tracker, item, force) that has produced
+--- `count` so far. Returns true if any milestone was newly recorded.
+local function check_all_thresholds(tracker, item_name, force, count)
     if count < 1 then return false end
 
     local changed = false
@@ -199,29 +204,58 @@ end
 
 -- ─── Tick Handler ─────────────────────────────────────────────────────
 
---- Called every 300 ticks (5 seconds) from control.lua's on_nth_tick.
---- Iterates all trackers × items × occupied teams and checks thresholds.
---- Returns true if any new milestone was recorded this tick (so the caller
---- can refresh dependent GUIs without re-polling storage).
-function engine.tick()
-    engine.init_storage()
-    -- Self-heal discovery after a plain reload (on_init / on_configuration_changed didn't run),
-    -- so trackers added to config.lua since this save's last config change start tracking.
-    if not discovered_this_session then
-        engine.discover_items()
-    end
+local function add_counts(totals, counts)
+    for name, count in pairs(counts) do totals[name] = (totals[name] or 0) + count end
+end
 
+--- What a team has produced so far, by name: {item = {...}, fluid = {...}}.
+--- The statistics are per surface, and a team produces only on the surfaces
+--- it owns, so those are summed. Read once per check: input_counts builds a
+--- table of everything the surface ever produced, which is far too much to
+--- ask for again for every tracked item.
+--- input_counts merges an item's qualities; get_input_count with a bare name
+--- is normal quality only and under-counted quality production (measured 108
+--- against the true 208, see docs/PRODUCTION_STATS_PLAN.md).
+local function produced(force)
+    local totals = {item = {}, fluid = {}}
+    for _, surface in ipairs(surface_utils.owned_surfaces_by_force(force.name)) do
+        add_counts(totals.item, force.get_item_production_statistics(surface).input_counts)
+        add_counts(totals.fluid, force.get_fluid_production_statistics(surface).input_counts)
+    end
+    return totals
+end
+
+--- Check every tracker and item for one team. Returns true if any milestone
+--- was newly recorded.
+local function check_team(force)
+    local totals = produced(force)
     local changed = false
     for _, tracker in ipairs(config.trackers) do
-        local items = storage.milestone_items[tracker.category] or {}
-        for item_name in pairs(items) do
-            for _, force in pairs(game.forces) do
-                if force_utils.is_team_force(force.name) and #force.players > 0 then
-                    if check_all_thresholds(tracker, item_name, force) then
-                        changed = true
-                    end
-                end
+        local counts = totals[tracker.source]
+        for item_name in pairs(storage.milestone_items[tracker.category] or {}) do
+            if check_all_thresholds(tracker, item_name, force, counts[item_name] or 0) then
+                changed = true
             end
+        end
+    end
+    return changed
+end
+
+--- Is it this force's turn on this tick? Turns go by force index, so that the
+--- teams of a full server spread evenly over the round.
+local function has_turn(force, tick)
+    return force.index % TURNS == math.floor(tick / POLL_TICKS) % TURNS
+end
+
+--- Called every POLL_TICKS from events/ticks.lua: checks the occupied teams
+--- whose turn it is. Returns true if any new milestone was recorded this tick
+--- (so the caller can refresh dependent GUIs without re-polling storage).
+function engine.tick(tick)
+    engine.init_storage()
+    local changed = false
+    for _, force in pairs(game.forces) do
+        if has_turn(force, tick) and force_utils.is_team_force(force.name) and #force.players > 0 then
+            if check_team(force) then changed = true end
         end
     end
     return changed

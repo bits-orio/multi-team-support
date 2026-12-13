@@ -264,8 +264,10 @@ function M.register()
         shadow_picker.tick()   -- splits of open Shadow Race pickers
         shadow_announcer.tick()   -- the shadow's marks the team's clock just passed
     end)
-    script.on_nth_tick(300,   function()
-        if milestones.tick() then awards_gui.update_all() end
+    -- Milestones: the teams whose turn it is (milestones/engine.lua). A period
+    -- of its own, so the turns are not tied to another handler's cadence.
+    script.on_nth_tick(milestones.POLL_TICKS, function(event)
+        if milestones.tick(event.tick) then awards_gui.update_all() end
     end)
     -- Spawn-label clocks: minute resolution, but refreshed every 10s so the
     -- rounded minute is never visibly stale. Touches only the rendering text

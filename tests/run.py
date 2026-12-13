@@ -21,7 +21,7 @@ TESTS = ("tests.test_reaper", "tests.test_agent_records", "tests.test_agent_mani
          "tests.test_agent_bytes", "tests.test_player_teams", "tests.test_chat_scope",
          "tests.test_team_release", "tests.test_simple_seablock",
          "tests.test_shadow_race", "tests.test_team_surfaces", "tests.test_surface_names",
-         "tests.test_respawn_items", "tests.test_starter_armor")
+         "tests.test_respawn_items", "tests.test_starter_armor", "tests.test_milestone_turns")
 
 def run_one(module):
     lua = LuaRuntime(unpack_returned_tuples=True)
