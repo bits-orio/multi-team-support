@@ -51,6 +51,7 @@ Mod authors: Multi-Team Support exposes a versioned `mts-v1` remote interface an
 ## Works with
 
 - [Diggy](https://mods.factorio.com/mod/diggy): dig a factory out of solid rock. Each team gets its own cave system.
+- [Alien Wildlife Enemies](https://mods.factorio.com/mod/alien-wildlife-enemies) gives Vulcanus, Gleba, Fulgora and Aquilo their own creatures. Raids follow each team's players, so teams that are offline cost nothing.
 - [Brave New MTS](https://mods.factorio.com/mod/brave-new-mts) adds remote-only, character-free play on top of MTS.
 - [MTS Dimension Warp](https://mods.factorio.com/mod/mts-dimension-warp) warps every team's base through its own sequence of dimensions.
 - [Land Title Registry](https://mods.factorio.com/mod/land-title-registry) makes each team earn its buildable land cell by cell.

@@ -68,6 +68,7 @@ English, Spanish, Russian, German. Localization is per player: everyone on a ser
 - Compatible with [Nomad](https://mods.factorio.com/mod/nomad) 1.0.8 or newer (needs Space Age): every team starts on its own mothership above its own Nauvis
 - **Companion modes** *(optional; built on the `mts-v1` API, so each plays out independently per team)*:
   - [**Diggy**](https://mods.factorio.com/mod/diggy): the world is solid rock, so dig out your factory, brace the ceilings, and survive cave-ins. MTS integration is first class, and every team races an identically-seeded dig world.
+  - [**Alien Wildlife Enemies**](https://mods.factorio.com/mod/alien-wildlife-enemies): twelve alien creatures for the Space Age planets, a wave enemy, a flyer and a boss on each. Raids follow each team's players, so teams that are offline cost nothing.
   - **MTS Expanse** brings tiny-island Expanse gameplay: feed hungry chests, unlock land, race teams, and survive invasions.
   - **Brave New MTS** is a remote-only, character-free layer. Your character never leaves its cell, and you build entirely through a construction-robot network seeded at each team's spawn.
 - **open-discord-bridge (ODB)** is optional. It relays per-team announcements, milestones, and chat to a Discord channel.
