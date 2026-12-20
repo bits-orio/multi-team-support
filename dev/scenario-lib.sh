@@ -1,7 +1,7 @@
 # Multiplayer scenario helpers for dev/run-scenarios.sh, sourced after
 # harness-lib.sh and vdisplay.sh. Not one of the harness templates: the same
-# file sits in multi-team-support and mts-dimension-warp (keep them equal,
-# check with cmp).
+# file sits in multi-team-support, mts-dimension-warp and diggy (keep them
+# equal, check with cmp).
 #
 # One headless server, its stdin on a fifo so the runner can send /commands
 # from the server console, and at most one graphical client on a private X
