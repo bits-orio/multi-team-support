@@ -674,6 +674,59 @@ STEPS["respawn-check"] = function(args)
     step("respawn-check", pistols .. " pistols, " .. magazines .. " magazines")
 end
 
+-- ─── Team names at spawns (scripts/spawn_label_view.lua) ────────────────
+
+local LABEL_SCALE = {normal = 2, small = 1.25}
+
+--- MTS's text objects at the spawn of the joined player's surface.
+local function spawn_label_objects(surface)
+    local found = {}
+    for _, obj in pairs(rendering.get_all_objects("multi-team-support")) do
+        local target = obj.type == "text" and obj.surface == surface and obj.target
+        if target and target.position and target.position.x == 0 and target.position.y == -8 then
+            found[#found + 1] = obj
+        end
+    end
+    return found
+end
+
+--- ALT mode on, and a machine with a recipe in view, so every screenshot of
+--- the session shows that it is on.
+STEPS["labels-setup"] = function()
+    local player = game.connected_players[1]
+    player.game_view_settings.show_entity_info = true
+    local machine = place("assembling-machine-1", 5.5, 3.5)
+    if machine then machine.set_recipe("iron-gear-wheel") end
+    check("labels-setup-machine", machine ~= nil, machine and "assembler at the spawn" or "no assembler placed")
+    step("labels-setup")
+end
+
+--- arg: "<size> <who>", size normal|small|hidden as the admin set it, or
+--- removed after set_spawn_label_enabled(false); who everyone|nobody as the
+--- joined (only) player set their own checkbox.
+STEPS["labels-check"] = function(args)
+    local size, who = args.arg:match("^(%S+)%s+(%S+)$")
+    local name = "labels-" .. size .. "-" .. who
+    local player = game.connected_players[1]
+    local objects = spawn_label_objects(player.surface)
+    if size == "removed" then
+        check(name .. "-no-label", #objects == 0, #objects .. " labels at the spawn of " .. player.surface.name)
+        return step("labels-check", "removed: " .. #objects .. " labels")
+    end
+    check(name .. "-one-label", #objects == 1, #objects .. " labels at the spawn of " .. player.surface.name)
+    local obj = objects[1]
+    if not obj then return step("labels-check") end
+    local want_visible = size ~= "hidden" and who == "everyone"
+    check(name .. "-visible", obj.visible == want_visible, "visible " .. tostring(obj.visible))
+    if LABEL_SCALE[size] then
+        check(name .. "-scale", obj.scale == LABEL_SCALE[size], "scale " .. obj.scale)
+    end
+    if want_visible then
+        check(name .. "-shown-to-all", obj.players == nil, "players " .. serpent.line(obj.players))
+    end
+    step("labels-check", size .. ", " .. who .. ": visible " .. tostring(obj.visible) .. ", scale " .. obj.scale)
+end
+
 -- ─── Starter kit armor (scripts/admin_flags.lua) ────────────────────────
 
 --- The view the joined player is in, and what the engine hands a script for

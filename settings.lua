@@ -58,6 +58,16 @@ data:extend({
         order = "b-b",
     },
     {
+        -- How big each team's name is written at its spawn, for everyone on
+        -- the server (scripts/spawn_label_view.lua). "hidden" takes it away.
+        type = "string-setting",
+        name = "mts_spawn_label_size",
+        setting_type = "runtime-global",
+        default_value = "normal",
+        allowed_values = {"normal", "small", "hidden"},
+        order = "b-c",
+    },
+    {
         -- A player's own choice: respawn without the pistol and magazines the
         -- game hands out (scripts/respawn_items.lua). Off by default, so
         -- everyone gets them unless they opt out.
@@ -66,5 +76,13 @@ data:extend({
         setting_type = "runtime-per-user",
         default_value = false,
         order = "c-a",
+    },
+    {
+        -- A player's own choice: see the team names written at the spawns.
+        type = "bool-setting",
+        name = "mts_show_spawn_labels",
+        setting_type = "runtime-per-user",
+        default_value = true,
+        order = "c-b",
     },
 })

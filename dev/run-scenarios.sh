@@ -15,9 +15,11 @@
 #   respawn    scenario 7: the pistol on respawn, and a player who opted out [base]
 #   kit        scenario 8: the starter kit's armor arrives loaded for a player
 #              who has the map open                                       [base]
+#   labels     scenario 9: the team name at the spawn follows the admin's size
+#              and the player's own checkbox                          [base]
 #   calibrate  join, screenshot, quit (to find the pen button)
 #
-#   usage: dev/run-scenarios.sh [main update dangoreus platform respawn kit]   (default: all six)
+#   usage: dev/run-scenarios.sh [main update dangoreus platform respawn kit labels]   (default: all seven)
 #   HARNESS_PORT=<port>   server port (default: a free port the game picks)
 #
 # Exit status is non-zero on any MTS_TEST FAIL, a missing MTS_TEST DONE, a Lua
@@ -280,14 +282,49 @@ run_kit() {
   scen_client_stop; scen_server_stop
 }
 
-WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform respawn kit)
+# 9: the team name at the spawn. The admin's size (Normal, Small, Hidden) and
+# the player's own "Show team names at spawns" are MTS's settings, so they are
+# set from MTS's context; the label must follow each change at once.
+LABEL_SHOT=0
+label_setting() { # <lua run in MTS's context> <size> <who>
+  mts_lua "$1" || return 1
+  scen_step "/mtst labels-check $2 $3" labels-check || return 1
+  LABEL_SHOT=$((LABEL_SHOT + 1)); sleep 0.5; scen_shot "labels-$LABEL_SHOT-$2-$3"
+}
+LABEL_SIZE='settings.global["mts_spawn_label_size"] = {value = "%s"}'
+LABEL_SHOW='for _, p in pairs(game.connected_players) do settings.get_player_settings(p)["mts_show_spawn_labels"] = {value = %s} end'
+# The admin's console command that takes the labels off every surface; true puts them back.
+LABEL_ENABLE='for _, s in pairs(game.surfaces) do remote.call("mts-v1", "set_spawn_label_enabled", s.name, %s) end'
+run_labels() {
+  session labels base
+  stage_and_create || return 1
+  scen_server_start "$RUN/world.zip" || return 1
+  scen_client_setup; scen_client_start || return 1
+  claim_team || return 1
+  scen_step "/mtst labels-setup" labels-setup || return 1
+  scen_step "/mtst labels-check normal everyone" labels-check || return 1
+  sleep 0.5; scen_shot labels-0-normal-everyone
+  lua_confirm || return 1
+  label_setting "$(printf "$LABEL_SIZE" small)" small everyone || return 1
+  label_setting "$(printf "$LABEL_SHOW" false)" small nobody || return 1
+  label_setting "$(printf "$LABEL_SHOW" true)" small everyone || return 1
+  label_setting "$(printf "$LABEL_SIZE" hidden)" hidden everyone || return 1
+  label_setting "$(printf "$LABEL_SIZE" normal)" normal everyone || return 1
+  label_setting "$(printf "$LABEL_ENABLE" false)" removed everyone || return 1
+  label_setting "$(printf "$LABEL_SIZE" small)" removed everyone || return 1
+  label_setting "$(printf "$LABEL_ENABLE" true)" small everyone || return 1
+  scen_mark; scen_cmd "/mtst done"; scen_wait "MTS_TEST DONE" 10
+  scen_client_stop; scen_server_stop
+}
+
+WANT=("$@"); [ ${#WANT[@]} -eq 0 ] && WANT=(main update dangoreus platform respawn kit labels)
 SKIPPED=()
 scen_preflight || exit 1
 echo "Factorio $ENGINE_VERSION: $FACTORIO"
 overall=0
 for s in "${WANT[@]}"; do
   case "$s" in
-    calibrate|main|update|dangoreus|platform|respawn|kit) ;;
+    calibrate|main|update|dangoreus|platform|respawn|kit|labels) ;;
     *) echo "unknown session: $s"; overall=1; continue ;;
   esac
   "run_$s" || { echo "  [$s] a step failed"; overall=1; }

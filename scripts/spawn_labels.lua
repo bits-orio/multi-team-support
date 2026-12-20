@@ -6,12 +6,15 @@
 -- minute-resolution birth-clock line once the team's clock starts) at the
 -- spawn area of every team-owned surface. The render-object id is tracked in
 -- storage so the text can be live-refreshed when the team is renamed, when
--- the leader changes, or on the periodic clock refresh.
+-- the leader changes, or on the periodic clock refresh. Its size and who
+-- sees it come from scripts/spawn_label_view.lua.
 --
 -- Storage layout:
 --   storage.spawn_labels[force_name][surface_index] = render_object_id
 
 local helpers = require("scripts.helpers")
+local view    = require("scripts.spawn_label_view")
+local surface_utils = require("scripts.surface_utils")
 
 local spawn_labels = {}
 
@@ -24,14 +27,19 @@ end
 --- that renders its own richer label on a surface it owns (e.g. Expanse, which
 --- draws a combined team/cells/invasion overlay on each cell world) calls this to
 --- suppress the duplicate. Keyed by surface NAME (stable across the game) so a
---- reused surface index can't carry a stale flag. Destroys any label already drawn.
+--- reused surface index can't carry a stale flag. Disabling destroys any label
+--- already drawn; enabling draws it again at once on a team-owned surface.
 function spawn_labels.set_enabled(surface_name, enabled)
     if type(surface_name) ~= "string" then return end
     storage.spawn_labels_disabled = storage.spawn_labels_disabled or {}
     storage.spawn_labels_disabled[surface_name] = (not enabled) or nil
-    if enabled then return end
     local surface = game.surfaces[surface_name]
     if not (surface and surface.valid) then return end
+    if enabled then
+        local owner = surface_utils.get_owner(surface)
+        if owner then spawn_labels.draw(owner, surface) end
+        return
+    end
     for _, labels in pairs(storage.spawn_labels or {}) do
         local id = labels[surface.index]
         if id then
@@ -96,14 +104,14 @@ function spawn_labels.draw(force_name, surface, opts)
         text          = compute_text(force_name, location_name_for(surface, force)),
         surface       = surface,
         target        = opts.target or {x = 0, y = -8},
-        color         = {r = 1, g = 1, b = 1, a = 1},
-        scale         = 3,
+        color         = {r = 1, g = 1, b = 1},  -- view.apply sets the real look
         alignment     = "center",
         use_rich_text = true,
     }
     if opts.target_offset then args.target_offset = opts.target_offset end
 
     local obj = rendering.draw_text(args)
+    if obj then view.apply(obj, view.audience()) end
     storage.spawn_labels[force_name][surface.index] = obj and obj.id or nil
 end
 
@@ -131,6 +139,23 @@ function spawn_labels.refresh_all()
     for force_name in pairs(storage.spawn_labels or {}) do
         spawn_labels.refresh_for_force(force_name)
     end
+end
+
+--- Give every drawn label the current size and audience: on a change of the
+--- size or of a player's "Show team names at spawns", and when a player joins.
+function spawn_labels.restyle_all()
+    local audience = view.audience()
+    for _, labels in pairs(storage.spawn_labels or {}) do
+        for _, id in pairs(labels) do
+            local obj = rendering.get_object_by_id(id)
+            if obj and obj.valid then view.apply(obj, audience) end
+        end
+    end
+end
+
+--- on_runtime_mod_setting_changed: only the two label settings matter here.
+function spawn_labels.on_setting_changed(event)
+    if view.SETTINGS[event.setting] then spawn_labels.restyle_all() end
 end
 
 return spawn_labels

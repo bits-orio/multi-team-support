@@ -12,6 +12,7 @@ local teams_gui         = require("gui.teams")
 local remote_api        = require("scripts.remote_api")
 local team_clock        = require("scripts.team_clock")
 local start_playing_gui = require("gui.start_playing_gui")
+local spawn_labels      = require("scripts.spawn_labels")
 local color_fix         = require("scripts.color_fix")
 local team_color        = require("scripts.team_color")
 local pause_notify      = require("scripts.pause.notify")
@@ -157,6 +158,9 @@ function M.register()
             end
         end
         if player then h.register_nav_buttons(player) end
+        -- A newcomer joins the labels' audience; a player who arrives with
+        -- "Show team names at spawns" off leaves it.
+        spawn_labels.restyle_all()
         -- Rebuild the Start Playing frame for players reconnecting during pre-start.
         if player then start_playing_gui.rebuild_if_pending(player) end
         storage.pending_admin_check = storage.pending_admin_check or {}
