@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.22
+Date: 2026-12-20
+  Features:
+    - The admin decides how big the team names written at each spawn are: Settings, Mod settings,
+      Map, "Team names at spawns": Normal, Small or Hidden. A change applies at once to every name
+      already on the map, and to the spawns of teams founded later.
+    - Each player can untick "Show team names at spawns" in their per-player mod settings to stop
+      seeing the names, while everyone else on the server keeps them.
+  Changes:
+    - The team name at a spawn is written smaller than before (two thirds of the old size) and
+      lets the ground show through.
+  Bugfixes:
+    - set_spawn_label_enabled(surface, true) draws the team name again at once. Before, it came
+      back only after the next mod update.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.21
 Date: 2026-12-13
   Optimizations:
